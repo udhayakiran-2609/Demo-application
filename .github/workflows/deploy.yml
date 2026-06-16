@@ -1,0 +1,49 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - uses: actions/checkout@v4
+      - name: Check Secret
+        run: |
+            if [ -z "" ]; then
+            echo "SECRET EMPTY"
+            exit 1
+            else
+            echo "SECRET FOUND"
+            fi
+
+      - uses: google-github-actions/auth@v2
+        with:
+            workload_identity_provider: 
+            service_account: 
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - run: |
+          gcloud auth configure-docker \
+          asia-south1-docker.pkg.dev
+
+      - run: |
+          docker build \
+          -t asia-south1-docker.pkg.dev/backstage-demo-499507/apps/:latest .
+
+      - run: |
+          docker push \
+          asia-south1-docker.pkg.dev/backstage-demo-499507/apps/:latest
+
+      - run: |
+          gcloud container clusters get-credentials backstage-cluster \
+          --region asia-south1
+
+      - run: kubectl apply -f k8s/deployment.yaml
+      - run: kubectl apply -f k8s/service.yaml
